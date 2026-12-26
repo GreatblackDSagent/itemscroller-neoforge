@@ -18,7 +18,8 @@ public class ItemScroller
     {
         if (Configs.Generic.DEBUG_MESSAGES.getBooleanValue())
         {
-            LOGGER.info(key, args);
+            final String msg = "[DEBUG] "+key;
+            LOGGER.info(msg, args);
         }
     }
 }

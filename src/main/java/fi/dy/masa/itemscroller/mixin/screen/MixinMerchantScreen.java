@@ -1,9 +1,9 @@
 package fi.dy.masa.itemscroller.mixin.screen;
 
 import javax.annotation.Nullable;
-import org.objectweb.asm.Opcodes;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -21,90 +21,96 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.render.GuiContext;
+import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.itemscroller.config.Configs;
 import fi.dy.masa.itemscroller.config.Hotkeys;
 import fi.dy.masa.itemscroller.gui.ItemScrollerIcons;
 import fi.dy.masa.itemscroller.util.InventoryUtils;
-import fi.dy.masa.itemscroller.villager.*;
+import fi.dy.masa.itemscroller.villager.FavoriteData;
+import fi.dy.masa.itemscroller.villager.IMerchantScreenHandler;
+import fi.dy.masa.itemscroller.villager.VillagerDataStorage;
+import fi.dy.masa.itemscroller.villager.VillagerUtils;
 
 @Mixin(MerchantScreen.class)
 public abstract class MixinMerchantScreen extends AbstractContainerScreen<MerchantMenu>
 {
     @Unique @Nullable private FavoriteData favoriteData;
-    @Shadow private int shopItem;
-    @Shadow private int scrollOff;
-    @Unique private int indexStartOffsetLast = -1;
-    @Shadow protected abstract boolean canScroll(int listSize);
+    @Shadow private int selectedOfferIndex;
+    @Shadow @Nullable private ScrollableLayout tradeArea;
+//    @Shadow private int scrollOff;
+//    @Unique private int indexStartOffsetLast = -1;
+//    @Shadow protected abstract boolean canScroll(int numberOfOffers);
 
     private MixinMerchantScreen(MerchantMenu handler, Inventory inventory, Component title)
     {
         super(handler, inventory, title);
     }
 
-    @Inject(method = "extractContents",
-            at = @At(value = "INVOKE",
-                     target = "Lnet/minecraft/client/gui/screens/inventory/MerchantScreen;extractScroller(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIIILnet/minecraft/world/item/trading/MerchantOffers;)V"
-            )
-    )
-    private void itemscroller_fixRenderScrollBar(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci)
-    {
-        if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
-            Configs.Generic.VILLAGER_TRADE_LIST_REMEMBER_SCROLL.getBooleanValue())
-        {
-            VillagerData data = VillagerDataStorage.getInstance().getDataForLastInteractionTarget();
-            int listSize = this.menu.getOffers().size();
-
-            if (data != null && this.canScroll(listSize))
-            {
-                this.scrollOff = this.getClampedIndex(data.getTradeListPosition());
-            }
-        }
-    }
-
-    @Inject(method = "mouseScrolled", at = @At("RETURN"))
-    private void itemscroller_onMouseScrollPost(double mouseX, double mouseY, double horizontalAmount, double verticalAmount, CallbackInfoReturnable<Boolean> cir)
-    {
-        if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
-            Configs.Generic.VILLAGER_TRADE_LIST_REMEMBER_SCROLL.getBooleanValue() &&
-            this.indexStartOffsetLast != this.scrollOff)
-        {
-            int index = this.getClampedIndex(this.scrollOff);
-            VillagerDataStorage.getInstance().setTradeListPosition(index);
-            this.indexStartOffsetLast = index;
-        }
-    }
-
-    @Inject(method = "mouseDragged", at = @At("RETURN"))
-    private void itemscroller_onMouseDragPost(MouseButtonEvent click, double offsetX, double offsetY, CallbackInfoReturnable<Boolean> cir)
-    {
-        if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
-            Configs.Generic.VILLAGER_TRADE_LIST_REMEMBER_SCROLL.getBooleanValue() &&
-            this.indexStartOffsetLast != this.scrollOff)
-        {
-            int index = this.getClampedIndex(this.scrollOff);
-            VillagerDataStorage.getInstance().setTradeListPosition(index);
-            this.indexStartOffsetLast = index;
-        }
-    }
+    // FIXME -- Buttons moved to VerticalLayout -> ScrollableLayout (tradeArea)
+//    @Inject(method = "extractContents",
+//            at = @At(value = "INVOKE",
+//                     target = "Lnet/minecraft/client/gui/screens/inventory/MerchantScreen;extractScroller(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIIILnet/minecraft/world/item/trading/MerchantOffers;)V"
+//            )
+//    )
+//    private void itemscroller_fixRenderScrollBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci)
+//    {
+//        if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
+//            Configs.Generic.VILLAGER_TRADE_LIST_REMEMBER_SCROLL.getBooleanValue())
+//        {
+//            VillagerData data = VillagerDataStorage.getInstance().getDataForLastInteractionTarget();
+//            int listSize = this.menu.getOffers().size();
+//
+//            if (data != null && this.canScroll(listSize))
+//            {
+//                this.scrollOff = this.getClampedIndex(data.getTradeListPosition());
+//            }
+//        }
+//    }
+//
+//    @Inject(method = "mouseScrolled", at = @At("RETURN"))
+//    private void itemscroller_onMouseScrollPost(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir)
+//    {
+//        if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
+//            Configs.Generic.VILLAGER_TRADE_LIST_REMEMBER_SCROLL.getBooleanValue() &&
+//            this.indexStartOffsetLast != this.scrollOff)
+//        {
+//            int index = this.getClampedIndex(this.scrollOff);
+//            VillagerDataStorage.getInstance().setTradeListPosition(index);
+//            this.indexStartOffsetLast = index;
+//        }
+//    }
+//
+//    @Inject(method = "mouseDragged", at = @At("RETURN"))
+//    private void itemscroller_onMouseDragPost(MouseButtonEvent event, double dx, double dy, CallbackInfoReturnable<Boolean> cir)
+//    {
+//        if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
+//            Configs.Generic.VILLAGER_TRADE_LIST_REMEMBER_SCROLL.getBooleanValue() &&
+//            this.indexStartOffsetLast != this.scrollOff)
+//        {
+//            int index = this.getClampedIndex(this.scrollOff);
+//            VillagerDataStorage.getInstance().setTradeListPosition(index);
+//            this.indexStartOffsetLast = index;
+//        }
+//    }
 
     @Inject(method = "mouseClicked", at = @At("RETURN"), cancellable = true)
-    private void itemscroller_onMouseClicked(MouseButtonEvent click, boolean doubled, CallbackInfoReturnable<Boolean> cir)
+    private void itemscroller_onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir)
     {
         if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue())
         {
-            int visibleIndex = this.getHoveredTradeButtonIndex(click.x(), click.y());
+            int visibleIndex = this.getHoveredTradeButtonIndex(event.x(), event.y());
             int realIndex = VillagerUtils.getRealTradeIndexFor(visibleIndex, this.menu);
 
             if (realIndex >= 0)
             {
                 // right click, trade everything with this trade
-                if (click.input() == 1)
+                if (event.input() == ScanCodes.OFFSET_MOUSE_RIGHT)
                 {
                     InventoryUtils.villagerTradeEverythingPossibleWithTrade(visibleIndex);
                     cir.setReturnValue(true);
                 }
                 // Middle click, toggle trade favorite
-                else if (click.input() == 2)
+                else if (event.input() == ScanCodes.OFFSET_MOUSE_MIDDLE)
                 {
                     if (Hotkeys.MODIFIER_TOGGLE_VILLAGER_GLOBAL_FAVORITE.getKeybind().isKeybindHeld())
                     {
@@ -127,23 +133,21 @@ public abstract class MixinMerchantScreen extends AbstractContainerScreen<Mercha
         }
     }
 
-    @Inject(method = "postButtonClick", at = @At("HEAD"), cancellable = true)
-    private void itemscroller_fixRecipeIndex(CallbackInfo ci)
+    @Inject(method = "selectTrade", at = @At("HEAD"), cancellable = true)
+    private void itemscroller_fixRecipeIndex(int index, CallbackInfo ci)
     {
         if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
             this.getMenu() instanceof IMerchantScreenHandler)
         {
-            if (VillagerUtils.switchToTradeByVisibleIndex(this.shopItem))
+            if (VillagerUtils.switchToTradeByVisibleIndex(index))
             {
                 ci.cancel();
             }
         }
     }
 
-    @Inject(method = "extractContents", at = @At(value = "FIELD",
-                                            target = "Lnet/minecraft/client/gui/screens/inventory/MerchantScreen;tradeOfferButtons:[Lnet/minecraft/client/gui/screens/inventory/MerchantScreen$TradeOfferButton;",
-                                            opcode = Opcodes.GETFIELD))
-    private void itemscroller_renderFavoriteMarker(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci)
+    @Inject(method = "extractContents", at = @At(value = "TAIL"))
+    private void itemscroller_renderFavoriteMarker(GuiGraphicsExtractor graphics, CallbackInfo ci)
     {
         if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue())
         {
@@ -155,24 +159,30 @@ public abstract class MixinMerchantScreen extends AbstractContainerScreen<Mercha
                 this.favoriteData = favoriteData;
             }
 
-            int numFavorites = favoriteData.favorites().size();
-
-            if (numFavorites > 0 && this.scrollOff < numFavorites)
+            if (this.tradeArea != null)
             {
-                int screenX = (this.width - this.imageWidth) / 2;
-                int screenY = (this.height - this.imageHeight) / 2;
-                int buttonsStartX = screenX + 5;
-                int buttonsStartY = screenY + 16 + 2;
-                int x = buttonsStartX + 89 - 8;
-                int y = buttonsStartY + 2;
-                float z = 300;
-                IGuiIcon icon = favoriteData.isGlobal() ? ItemScrollerIcons.STAR_5_PURPLE : ItemScrollerIcons.STAR_5_YELLOW;
+                final int buttonWidth = 89;
+                final int buttonHeight = 20;
+                final int scrollOffset = (int) (this.tradeArea.getScrollAmount() / buttonHeight);
+                final int numFavorites = favoriteData.favorites().size();
 
-                for (int i = 0; i < (numFavorites - this.scrollOff); ++i)
+                if (numFavorites > 0 && scrollOffset < numFavorites)
                 {
-                    //RenderUtils.bindTexture(icon.getTexture());
-                    icon.renderAt(GuiContext.fromGuiGraphics(graphics), x, y, z, false, false);
-                    y += 20;
+                    final int screenX = (this.width - this.imageWidth) / 2;
+                    final int screenY = (this.height - this.imageHeight) / 2;
+                    final int buttonsStartX = screenX + 5;
+                    final int buttonsStartY = screenY + 16 + 2;
+                    final int x = buttonsStartX + buttonWidth - 8;
+                    int y = buttonsStartY + 2;
+//                float z = 300;
+                    IGuiIcon icon = favoriteData.isGlobal() ? ItemScrollerIcons.STAR_5_PURPLE : ItemScrollerIcons.STAR_5_YELLOW;
+
+                    // - this.scrollOff
+                    for (int i = 0; i < (numFavorites - scrollOffset); ++i)
+                    {
+                        icon.renderAt(GuiContext.fromGuiGraphics(graphics), x, y, false, false);
+                        y += buttonHeight;
+                    }
                 }
             }
         }
@@ -188,17 +198,19 @@ public abstract class MixinMerchantScreen extends AbstractContainerScreen<Mercha
     @Unique
     private int getHoveredTradeButtonIndex(double mouseX, double mouseY)
     {
-        int screenX = (this.width - this.imageWidth) / 2;
-        int screenY = (this.height - this.imageHeight) / 2;
-        int buttonsStartX = screenX + 5;
-        int buttonsStartY = screenY + 16 + 2;
-        int buttonWidth = 89;
-        int buttonHeight = 20;
+        if (this.tradeArea == null) { return -1; }
+        final int screenX = (this.width - this.imageWidth) / 2;
+        final int screenY = (this.height - this.imageHeight) / 2;
+        final int buttonsStartX = screenX + 5;
+        final int buttonsStartY = screenY + 16 + 2;
+        final int buttonWidth = 89;
+        final int buttonHeight = 20;
 
         if (mouseX >= buttonsStartX && mouseX <= buttonsStartX + buttonWidth &&
             mouseY >= buttonsStartY && mouseY <= buttonsStartY + 7 * buttonHeight)
         {
-            return this.scrollOff + (((int) mouseY - buttonsStartY) / buttonHeight);
+            final int scrollOffset = (int) (this.tradeArea.getScrollAmount() / buttonHeight);
+	        return (int) (scrollOffset + ((mouseY - buttonsStartY) / buttonHeight));
         }
 
         return -1;
