@@ -12,8 +12,8 @@ version-type = "beta"
 platformId-curseforge = "916852"
 platformId-modrinth = "hYq29QmW"
 
-architectury-loom = "1.14-SNAPSHOT"
-modpublisher = "2.+"
+architectury-loom = "1.17-SNAPSHOT"
+modpublisher = "2.2.4"
 
 [plugins]
 architectury-loom = { id = "dev.architectury.loom-no-remap", version.ref = "architectury-loom" }
